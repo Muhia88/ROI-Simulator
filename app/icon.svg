@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="14" fill="#060913" />
+  <rect x="2" y="2" width="60" height="60" rx="12" stroke="#1E293B" stroke-width="2" />
+  <path
+    d="M18 44V20H24.5L39.5 36.5V20H46V44H39.5L24.5 27.5V44H18Z"
+    fill="url(#infiniraGrad)"
+  />
+  <defs>
+    <linearGradient id="infiniraGrad" x1="18" y1="20" x2="46" y2="44" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#06B6D4" />
+      <stop offset="1" stop-color="#6366F1" />
+    </linearGradient>
+  </defs>
+</svg>

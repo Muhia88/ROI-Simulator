@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Check, CheckCircle2, Copy, Mail, X } from 'lucide-react';
+import { Calendar, Check, CheckCircle2, Copy, Loader2, Mail, X } from 'lucide-react';
 import { formatCurrency } from '@/lib/currency';
 import type { RoiCalculationResult } from '@/lib/roiEngine';
 
@@ -25,6 +25,25 @@ const TIMELINE_OPTIONS = [
   'Planning / Budget Cycle',
 ] as const;
 
+const DEMO_WEBHOOK_URL = process.env.NEXT_PUBLIC_DEMO_WEBHOOK_URL?.trim() || '';
+const BOOKING_BASE_URL = process.env.NEXT_PUBLIC_BOOKING_URL?.trim() || '';
+
+function buildBookingUrl(
+  baseUrl: string,
+  params: { companyName: string; workEmail: string; notes: string }
+): string | null {
+  if (!baseUrl) return null;
+  try {
+    const parsed = new URL(baseUrl);
+    if (params.companyName) parsed.searchParams.set('name', params.companyName);
+    if (params.workEmail) parsed.searchParams.set('email', params.workEmail);
+    if (params.notes) parsed.searchParams.set('notes', params.notes);
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
 export default function BookDemoModal({
   isOpen,
   onClose,
@@ -36,7 +55,10 @@ export default function BookDemoModal({
   const [bottleneck, setBottleneck] = useState<string>(BOTTLENECK_OPTIONS[0]);
   const [timeline, setTimeline] = useState<string>(TIMELINE_OPTIONS[0]);
   const [errorMsg, setErrorMsg] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [webhookDelivered, setWebhookDelivered] = useState(false);
+  const [webhookNotice, setWebhookNotice] = useState('');
   const [copiedBrief, setCopiedBrief] = useState(false);
 
   useEffect(() => {
@@ -72,11 +94,17 @@ export default function BookDemoModal({
     `Scenario Link: ${shareUrl}`,
   ].join('\n');
 
+  const bookingHref = buildBookingUrl(BOOKING_BASE_URL, {
+    companyName: companyName.trim(),
+    workEmail: workEmail.trim(),
+    notes: `${result.industry.label} · ${result.inputs.teamSize} Staff · ${formattedNetSavings} Projected 3-Yr Net Savings · Bottleneck: ${bottleneck}`,
+  });
+
   const mailtoHref = `mailto:hello@infinira.org?subject=${encodeURIComponent(
     `Infinira Architecture Demo — ${companyName.trim() || 'Modernization Briefing'} (${formattedNetSavings} Projected 3-Yr Savings)`
   )}&body=${encodeURIComponent(briefingText)}`;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmedEmail = workEmail.trim();
     const trimmedCompany = companyName.trim();
@@ -91,6 +119,53 @@ export default function BookDemoModal({
     }
 
     setErrorMsg('');
+    setWebhookNotice('');
+    setIsSubmitting(true);
+
+    if (DEMO_WEBHOOK_URL) {
+      try {
+        const res = await fetch(DEMO_WEBHOOK_URL, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+          },
+          body: JSON.stringify({
+            workEmail: trimmedEmail,
+            companyName: trimmedCompany,
+            bottleneck,
+            timeline,
+            vertical: result.industry.label,
+            teamSize: result.inputs.teamSize,
+            numberOfTools: result.inputs.numberOfTools,
+            currency,
+            threeYearCostOfInaction: formattedInaction,
+            projectedThreeYearNetSavings: formattedNetSavings,
+            threeYearNetRoiMultiple: result.threeYearNetRoiMultiple,
+            paybackPeriodWeeks: result.paybackPeriodWeeks,
+            annualHoursReclaimed: result.annualHoursReclaimed,
+            scenarioUrl: shareUrl,
+            submittedAt: new Date().toISOString(),
+          }),
+        });
+
+        if (res.ok) {
+          setWebhookDelivered(true);
+        } else {
+          setWebhookDelivered(false);
+          setWebhookNotice(
+            'Intake webhook returned an error — you can still schedule directly or send the briefing below.'
+          );
+        }
+      } catch {
+        setWebhookDelivered(false);
+        setWebhookNotice(
+          'Intake webhook could not be reached — you can still schedule directly or send the briefing below.'
+        );
+      }
+    }
+
+    setIsSubmitting(false);
     setSubmitted(true);
   };
 
@@ -107,6 +182,9 @@ export default function BookDemoModal({
   const handleClose = () => {
     setSubmitted(false);
     setErrorMsg('');
+    setWebhookDelivered(false);
+    setWebhookNotice('');
+    setIsSubmitting(false);
     onClose();
   };
 
@@ -153,7 +231,10 @@ export default function BookDemoModal({
         {!submitted ? (
           <form onSubmit={handleSubmit} className="mt-5 space-y-4">
             <div>
-              <label htmlFor="demo-work-email" className="block text-xs font-medium text-slate-300 mb-1.5">
+              <label
+                htmlFor="demo-work-email"
+                className="block text-xs font-medium text-slate-300 mb-1.5"
+              >
                 Work Email
               </label>
               <input
@@ -168,7 +249,10 @@ export default function BookDemoModal({
             </div>
 
             <div>
-              <label htmlFor="demo-company-name" className="block text-xs font-medium text-slate-300 mb-1.5">
+              <label
+                htmlFor="demo-company-name"
+                className="block text-xs font-medium text-slate-300 mb-1.5"
+              >
                 Company Name
               </label>
               <input
@@ -184,7 +268,10 @@ export default function BookDemoModal({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label htmlFor="demo-bottleneck" className="block text-xs font-medium text-slate-300 mb-1.5">
+                <label
+                  htmlFor="demo-bottleneck"
+                  className="block text-xs font-medium text-slate-300 mb-1.5"
+                >
                   Primary Bottleneck
                 </label>
                 <select
@@ -202,7 +289,10 @@ export default function BookDemoModal({
               </div>
 
               <div>
-                <label htmlFor="demo-timeline" className="block text-xs font-medium text-slate-300 mb-1.5">
+                <label
+                  htmlFor="demo-timeline"
+                  className="block text-xs font-medium text-slate-300 mb-1.5"
+                >
                   Target Timeline
                 </label>
                 <select
@@ -230,15 +320,24 @@ export default function BookDemoModal({
               <button
                 type="button"
                 onClick={handleClose}
-                className="min-h-[42px] rounded-lg border border-slate-700 px-4 py-2 text-xs font-medium text-slate-300 hover:text-slate-100 transition-colors cursor-pointer"
+                disabled={isSubmitting}
+                className="min-h-[42px] rounded-lg border border-slate-700 px-4 py-2 text-xs font-medium text-slate-300 hover:text-slate-100 transition-colors cursor-pointer disabled:opacity-50"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="min-h-[42px] rounded-lg bg-gradient-to-r from-cyan-500 to-indigo-500 px-5 py-2 text-xs font-semibold text-slate-950 hover:from-cyan-400 hover:to-indigo-400 transition-all cursor-pointer"
+                disabled={isSubmitting}
+                className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-cyan-500 to-indigo-500 px-5 py-2 text-xs font-semibold text-slate-950 hover:from-cyan-400 hover:to-indigo-400 transition-all cursor-pointer disabled:opacity-70"
               >
-                Generate Architecture Briefing
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <span>Submitting Briefing...</span>
+                  </>
+                ) : (
+                  <span>Generate Architecture Briefing</span>
+                )}
               </button>
             </div>
           </form>
@@ -247,15 +346,31 @@ export default function BookDemoModal({
             <div className="flex items-start gap-2.5 text-xs text-emerald-300">
               <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
               <p>
-                Your pre-qualified architecture brief for{' '}
-                <strong className="text-slate-100">{companyName}</strong> is ready. Send it directly
-                to Infinira Engineering or copy it for your leadership team.
+                {webhookDelivered
+                  ? `Your architecture briefing for ${companyName} has been delivered to Infinira Engineering.`
+                  : `Your pre-qualified architecture brief for ${companyName} is ready.`}
               </p>
             </div>
 
-            <pre className="max-h-52 overflow-y-auto rounded-lg border border-slate-800 bg-[#060913] p-3.5 font-mono text-[11px] leading-relaxed text-slate-300 whitespace-pre-wrap">
+            {webhookNotice && (
+              <p className="text-xs text-amber-300">{webhookNotice}</p>
+            )}
+
+            <pre className="max-h-48 overflow-y-auto rounded-lg border border-slate-800 bg-[#060913] p-3.5 font-mono text-[11px] leading-relaxed text-slate-300 whitespace-pre-wrap">
               {briefingText}
             </pre>
+
+            {bookingHref && (
+              <a
+                href={bookingHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex w-full min-h-[44px] items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-cyan-500 to-indigo-500 px-4 py-2.5 text-xs font-semibold text-slate-950 hover:from-cyan-400 hover:to-indigo-400 transition-all"
+              >
+                <Calendar className="h-4 w-4" />
+                <span>Pick a Time on Calendar</span>
+              </a>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
               <button
@@ -278,7 +393,11 @@ export default function BookDemoModal({
 
               <a
                 href={mailtoHref}
-                className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg bg-cyan-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-cyan-400 transition-colors"
+                className={`inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors ${
+                  bookingHref
+                    ? 'border border-slate-700 bg-[#060913] text-slate-100 hover:border-cyan-500/60'
+                    : 'bg-cyan-500 text-slate-950 hover:bg-cyan-400'
+                }`}
               >
                 <Mail className="h-4 w-4" />
                 <span>Email hello@infinira.org</span>

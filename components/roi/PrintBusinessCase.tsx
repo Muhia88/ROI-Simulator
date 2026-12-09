@@ -1,5 +1,6 @@
 'use client';
 
+import { useSyncExternalStore } from 'react';
 import { formatCurrency } from '@/lib/currency';
 import type { RoiCalculationResult } from '@/lib/roiEngine';
 
@@ -7,15 +8,25 @@ interface PrintBusinessCaseProps {
   result: RoiCalculationResult;
 }
 
-export default function PrintBusinessCase({ result }: PrintBusinessCaseProps) {
-  const { inputs, industry, tier } = result;
-  const { currency } = inputs;
+const emptySubscribe = () => () => {};
 
-  const generatedDate = new Intl.DateTimeFormat('en-US', {
+function getFormattedClientDate(): string {
+  return new Intl.DateTimeFormat('en-US', {
     year: 'numeric',
     month: 'long',
     day: 'numeric',
   }).format(new Date());
+}
+
+export default function PrintBusinessCase({ result }: PrintBusinessCaseProps) {
+  const { inputs, industry, tier } = result;
+  const { currency } = inputs;
+
+  const generatedDate = useSyncExternalStore(
+    emptySubscribe,
+    getFormattedClientDate,
+    () => ''
+  );
 
   return (
     <article
@@ -35,7 +46,7 @@ export default function PrintBusinessCase({ result }: PrintBusinessCaseProps) {
         </div>
 
         <div className="text-right text-xs text-slate-600 space-y-0.5">
-          <p className="font-semibold text-slate-900">{generatedDate}</p>
+          {generatedDate && <p className="font-semibold text-slate-900">{generatedDate}</p>}
           <p>Industry: {industry.label}</p>
           <p>
             Currency: {currency} · Friction Factor: {industry.frictionMultiplier.toFixed(2)}x

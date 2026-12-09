@@ -24,6 +24,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://infinira.org'),
   title: 'Legacy-to-Modern ROI Simulator | Infinira — The Infinite Era',
   description:
     'Calculate your 3-year cost of legacy operational friction, manual handoffs, and disconnected tools in 60 seconds. Export a board-ready ROI business case with Infinira.',
