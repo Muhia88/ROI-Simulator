@@ -1,0 +1,6 @@
+{
+  "name": "Infinira ROI Simulator",
+  "description": "Legacy-to-Modern ROI Simulator for Infinira — quantify your 3-year cost of operational inaction, export a 1-page boardroom business case, and book an architecture demo.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
